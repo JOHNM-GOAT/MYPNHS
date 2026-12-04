@@ -1,0 +1,56 @@
+@import "tailwindcss";
+
+/* Design tokens taken from the hi-fi mockups (Diagram/png/hifi, Fig 24–41). */
+@theme {
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+
+  --color-brand: #4e2d8c;        /* primary buttons, links, active states */
+  --color-brand-600: #3e2478;    /* primary hover */
+  --color-brand-900: #2a1d5e;    /* sidebar, login panel, hero cards */
+  --color-accent: #f2c230;       /* gold: badges, avatar, "attention" */
+  --color-accent-soft: #fdf3d0;  /* pale gold card */
+  --color-canvas: #f7f6fb;       /* page background */
+  --color-lavender: #efebf8;     /* soft purple fills, nav hover, progress track */
+  --color-line: #e4e0f0;         /* card and input borders */
+  --color-ink: #1e1a33;          /* headings and body text */
+  --color-muted: #5f5a73;        /* secondary text */
+}
+
+@layer base {
+  /* Tailwind v4 dropped the pointer cursor on buttons; restore it for everything clickable. */
+  button:not(:disabled), [role='button']:not([aria-disabled='true']), summary,
+  label:has(> input[type='radio']), label:has(> input[type='checkbox']), select {
+    cursor: pointer;
+  }
+  button:disabled { cursor: not-allowed; }
+  /* Visible keyboard focus everywhere; gold on the dark purple areas. */
+  :focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
+  .on-dark :focus-visible { outline-color: var(--color-accent); }
+}
+
+@layer components {
+  .page-eyebrow { @apply text-sm text-muted; }
+  .page-title { @apply text-3xl font-bold tracking-tight text-ink; }
+
+  .field { @apply flex flex-col gap-1.5 text-sm font-semibold text-ink; }
+  .input {
+    @apply min-h-12 rounded-xl border border-line bg-white px-4 py-2.5 text-base font-normal text-ink
+      placeholder:text-muted/70 focus:border-brand focus:outline-none focus:ring-4 focus:ring-brand/15;
+  }
+  .card { @apply rounded-2xl border border-line bg-white p-6; }
+  .btn {
+    @apply inline-flex min-h-11 items-center justify-center rounded-xl px-5 text-sm font-semibold
+      transition-colors disabled:opacity-50;
+  }
+  .badge { @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold; }
+
+  /* Tables inside cards (users, guardians, sections …) */
+  .card table { @apply w-full text-sm; }
+  .card th { @apply border-b border-line pb-2 text-left font-semibold text-muted; }
+  .card td { @apply border-b border-line/70 py-3 align-top; }
+  .card tr:last-child td { @apply border-b-0; }
+}
+
+@media print {
+  .no-print { display: none !important; }
+}

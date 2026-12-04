@@ -1,0 +1,15 @@
+{
+  "name": "mypnhs",
+  "private": true,
+  "scripts": {
+    "db:start": "supabase start",
+    "db:stop": "supabase stop",
+    "db:status": "supabase status",
+    "db:reset": "supabase db reset",
+    "db:test": "supabase test db",
+    "db:types": "supabase gen types typescript --local > web/lib/database.types.ts"
+  },
+  "devDependencies": {
+    "supabase": "3.4.0"
+  }
+}
