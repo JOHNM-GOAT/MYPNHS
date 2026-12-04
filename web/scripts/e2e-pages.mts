@@ -1,6 +1,6 @@
 // Render smoke test for the Sprint 2 pages against the RUNNING app (catches server-component/runtime errors).
 // Usage (from web/, with `npm run dev` running): node --env-file=.env.local scripts/e2e-pages.mts [baseUrl]
-// Creates a temporary registrar, teacher and learner in section 11 – STEM A, loads each page, then deletes them.
+// Creates a temporary registrar, School Head, teacher and learner in section 11 – STEM A, loads each page, then deletes them.
 import { createClient } from '@supabase/supabase-js';
 import { createServerClient } from '@supabase/ssr';
 import { randomInt } from 'node:crypto';
@@ -42,15 +42,24 @@ async function page(name: string, path: string, cookie: string, expect: string[]
   console.log(`  ${ok ? '✓' : '✗'} ${name} (${path}) → ${res.status}${missing.length ? `, missing: ${missing.join(' | ')}` : ''}${broken ? ', error page' : ''}`);
 }
 
+async function expectStatus(name: string, path: string, cookie: string, status: number, contentType?: string, body?: string) {
+  const res = await fetch(`${BASE}${path}`, { headers: { Cookie: cookie }, redirect: 'manual' });
+  const text = await res.text();
+  const ok = res.status === status && (!contentType || (res.headers.get('content-type') ?? '').includes(contentType)) && (!body || text.includes(body));
+  if (ok) passed++; else failed++;
+  console.log(`  ${ok ? '✓' : '✗'} ${name} (${path}) → ${res.status} ${res.headers.get('content-type') ?? ''}`);
+}
+
 try {
   const { data: head } = await admin.from('user_roles').select('user_id').eq('role', 'school_head').limit(1).single();
   const { data: term } = await admin.from('terms').select('id').eq('is_current', true).single();
-  const { data: section } = await admin.from('sections').select('id').eq('name', '11 – STEM A').single();
+  const { data: section } = await admin.from('sections').select('id, adviser_id').eq('name', '11 – STEM A').single();
   if (!head || !term || !section) throw new Error('Run seed-demo.mts and seed-schedule.mts first.');
   const stamp = Date.now().toString(36);
 
   // The demo teacher owns the demo sessions; this test teacher gets one of them for the duration of the test.
   const registrar = await makeUser(`e2e-r-${stamp}`, 'registrar', head.user_id, {});
+  const schoolHead = await makeUser(`e2e-h-${stamp}`, 'school_head', head.user_id, {});
   const teacher = await makeUser(`e2e-pt-${stamp}`, 'teacher', head.user_id, { p_employee_id: `E2EP-${stamp}` });
   const learner = await makeUser(`e2e-pl-${stamp}`, 'learner', head.user_id, { p_lrn: `8${Date.now().toString().slice(-8)}${randomInt(100, 999)}`, p_first_name: 'Pia', p_last_name: 'E2E' });
   await admin.from('enrollments').insert({ term_id: term.id, learner_id: learner.id, section_id: section.id });
@@ -68,7 +77,9 @@ try {
     // Temporarily hand the demo session to the test teacher, open it, render, then restore.
     await admin.from('class_sessions').update({ teacher_id: teacher.id }).eq('id', target.id);
     if (loadId) await admin.from('teaching_loads').update({ teacher_id: teacher.id }).eq('id', loadId);
+    await admin.from('sections').update({ adviser_id: teacher.id }).eq('id', section.id); // advisory checks
     restore = async () => {
+      await admin.from('sections').update({ adviser_id: section.adviser_id }).eq('id', section.id);
       await admin.from('class_sessions').update({ teacher_id: target.teacher_id, status: target.status, opened_at: null, opened_by: null }).eq('id', target.id);
       if (loadId) await admin.from('teaching_loads').update({ teacher_id: target.teacher_id }).eq('id', loadId);
     };
@@ -81,6 +92,16 @@ try {
     if (rec) extraRecords.push(rec.id);
     await page('Session page shows the late record', `/teacher/sessions/${target.id}`, teacher.cookie, ['Late', 'QR scan']);
     await page('Learner home shows own status', '/learner', learner.cookie, ['Late']);
+    await page('Learner attendance view (Fig 39)', '/learner/attendance', learner.cookie, ['My attendance', 'By subject', '1 late']);
+    await page('Learner attendance, month tab', '/learner/attendance?range=month', learner.cookie, ['My attendance']);
+    await page('Class records (Fig 35)', '/teacher/records', teacher.cookie, ['Class records', 'Open now']);
+    await page('Advisory: summary, flags and excuse list', '/teacher/advisory', teacher.cookie, ['Advisory', 'Pia', 'Records you can excuse', 'Excuse late arrival']);
+    await admin.from('class_sessions').update({ status: 'closed', closed_at: new Date().toISOString(), closed_by: teacher.id }).eq('id', target.id);
+    await page('Closed session offers corrections', `/teacher/sessions/${target.id}`, teacher.cookie, ['Correct', 'Closed.']);
+    await admin.from('class_sessions').update({ auto_closed: true, notices_confirmed: false }).eq('id', target.id);
+    await page('Auto-closed session asks the teacher to confirm', `/teacher/sessions/${target.id}`, teacher.cookie, ['Closed automatically', 'Records are correct, confirm']);
+    await page('Staff monitoring shows the pending auto-close and the flag', '/staff/attendance', schoolHead.cookie, ['Attendance monitoring', 'By section', 'Needs attention', 'Auto-closed']);
+    await admin.from('class_sessions').update({ auto_closed: false, notices_confirmed: true }).eq('id', target.id);
   } else {
     console.log('  (no demo session today: run seed-schedule.mts --live for the session-page checks)');
   }
@@ -93,6 +114,12 @@ try {
   await page('Rooms with location capture', '/staff/rooms', registrar.cookie, ['Use my current location', 'Room 201']);
   await page('School settings (read-only for registrar)', '/staff/settings', registrar.cookie, ['School settings', 'Only the School Head can change']);
   await page('Dashboard', '/staff', registrar.cookie, ['Dashboard']);
+  await expectStatus('Registrar cannot open attendance monitoring (Table 5)', '/staff/attendance', registrar.cookie, 307);
+  await expectStatus('Registrar cannot download the SF2 aid', `/staff/attendance/export?section=${section.id}&month=${today.slice(0, 7)}`, registrar.cookie, 403);
+
+  console.log('\nStaff (School Head)');
+  await page('Attendance monitoring', '/staff/attendance', schoolHead.cookie, ['Attendance monitoring', 'By section', 'SF2 aid']);
+  await expectStatus('SF2-aid CSV download', `/staff/attendance/export?section=${section.id}&month=${today.slice(0, 7)}`, schoolHead.cookie, 200, 'text/csv', 'LRN,Last name,First name');
 } catch (e) {
   failed++;
   console.error(`\n✗ Aborted: ${e instanceof Error ? e.message : String(e)}`);

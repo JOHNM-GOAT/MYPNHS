@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fmtTime, manilaAt, manilaToday, weekStart } from '@/lib/time/manila';
+import { addDays, fmtTime, fmtWeek, manilaAt, manilaToday, parseWeek, weekStart } from '@/lib/time/manila';
 
 describe('Manila time (Guide §10.9)', () => {
   it('uses the Manila calendar day, not UTC', () => {
@@ -21,5 +21,21 @@ describe('Manila time (Guide §10.9)', () => {
 
   it('formats times in Manila', () => {
     expect(fmtTime('2026-12-03T23:30:00Z').replace(/\s/g, ' ')).toMatch(/^7:30 AM$/i);
+  });
+});
+
+describe('week helpers', () => {
+  it('adds days across months and years', () => {
+    expect(addDays('2026-12-30', 3)).toBe('2027-01-02');
+    expect(addDays('2027-03-01', -1)).toBe('2027-02-28');
+  });
+  it('normalizes ?week= to a Monday and falls back to this week', () => {
+    expect(parseWeek('2027-03-04', '2026-12-04')).toBe('2027-03-01');
+    expect(parseWeek('nonsense', '2026-12-04')).toBe('2026-11-30');
+    expect(parseWeek(undefined, '2026-12-04')).toBe('2026-11-30');
+  });
+  it('formats a school week', () => {
+    expect(fmtWeek('2027-03-01')).toBe('Mar 1 – 5, 2027');
+    expect(fmtWeek('2027-03-29')).toBe('Mar 29 – Apr 2, 2027');
   });
 });

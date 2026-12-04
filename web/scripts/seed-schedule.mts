@@ -136,7 +136,8 @@ if (LIVE) {
   if (!hrEntry) fail('live demo', 'Homeroom entry not found');
   const now = Date.now();
   const startsAt = new Date(Math.floor(now / 60_000) * 60_000 - 2 * 60_000).toISOString();
-  const endsAt = new Date(Math.floor(now / 60_000) * 60_000 + 58 * 60_000).toISOString();
+  // Ends within the Manila day (a class never spans midnight; times are entered as HH:MM of the class day).
+  const endsAt = new Date(Math.min(Math.floor(now / 60_000) * 60_000 + 58 * 60_000, Date.parse(`${today}T23:59:00+08:00`))).toISOString();
 
   const { data: old } = await admin.from('class_sessions').select('id').eq('schedule_entry_id', hrEntry.id).eq('session_date', today).maybeSingle();
   if (old) {
@@ -147,6 +148,10 @@ if (LIVE) {
       closed_at: null, closed_by: null, auto_closed: false, notices_confirmed: true,
     }).eq('id', old.id);
     if (error) fail('reset live demo session', error);
+    // Deleted records may have been part of a weekly conversion (Sprint 3): recompute this week for the section.
+    const monday = (() => { const d = new Date(`${today}T00:00:00Z`); d.setUTCDate(d.getUTCDate() - (isoDow(today) - 1)); return d.toISOString().slice(0, 10); })();
+    const { data: enrolled } = await admin.from('enrollments').select('learner_id').eq('section_id', section.id).eq('term_id', term.id);
+    for (const e of enrolled ?? []) await admin.rpc('recompute_weekly_conversions', { p_learner: e.learner_id, p_week_start: monday });
   } else {
     const { error } = await admin.from('class_sessions').insert({
       schedule_entry_id: hrEntry.id, term_id: term.id, session_date: today, starts_at: startsAt, ends_at: endsAt,

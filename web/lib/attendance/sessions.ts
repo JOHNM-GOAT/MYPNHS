@@ -2,7 +2,7 @@ import 'server-only';
 
 /** Columns + joins used by every session list/detail (read through RLS with the user's client). */
 export const SESSION_SELECT =
-  'id, status, session_date, starts_at, ends_at, section_id, term_id, teacher_id, auto_closed, subjects(name), sections(name), rooms(name)';
+  'id, status, session_date, starts_at, ends_at, section_id, term_id, teacher_id, auto_closed, notices_confirmed, subjects(name), sections(name), rooms(name)';
 
 export type SessionRow = {
   id: string;
@@ -14,6 +14,7 @@ export type SessionRow = {
   term_id: string;
   teacher_id: string;
   auto_closed: boolean;
+  notices_confirmed: boolean;
   subjects: { name: string } | null;
   sections: { name: string } | null;
   rooms: { name: string } | null;

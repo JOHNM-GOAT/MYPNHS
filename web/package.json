@@ -17,7 +17,8 @@
     "e2e:pages": "node --env-file=.env.local scripts/e2e-pages.mts",
     "seed:demo": "node --env-file=.env.local scripts/seed-demo.mts",
     "seed:schedule": "node --env-file=.env.local scripts/seed-schedule.mts",
-    "demo:live": "node --env-file=.env.local scripts/seed-schedule.mts --live"
+    "demo:live": "node --env-file=.env.local scripts/seed-schedule.mts --live",
+    "e2e:rules": "node --env-file=.env.local scripts/e2e-rules.mts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

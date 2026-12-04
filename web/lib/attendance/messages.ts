@@ -30,6 +30,10 @@ export const TEACHER_MESSAGES: Record<string, string> = {
   REASON_REQUIRED: 'Give a reason for the manual entry.',
   INVALID_STATUS: 'That status cannot be entered here. Cut class is confirmed when you close the class.',
   INVALID_ENGAGEMENT: 'Engagement must be 1, 2 or 3 for learners who attended.',
+  RECORD_NOT_FOUND: 'Attendance record not found.',
+  NOT_ALLOWED: 'Only the subject teacher or the class adviser can change this record.',
+  ADVISER_CAN_ONLY_EXCUSE: 'As adviser you can only excuse: Absent → Excused, or mark a late arrival / early dismissal as excused.',
+  NOTHING_TO_CONFIRM: 'There is nothing to confirm for this class.',
 };
 
 export function teacherMessage(code: string | undefined): string {

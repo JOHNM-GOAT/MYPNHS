@@ -114,8 +114,6 @@ export default async function StaffDashboard() {
           </div>
           <ul className="mt-4 space-y-3">
             {[
-              ['QR attendance per subject', 'Teachers open a session; learners scan a code that refreshes every 15 s.'],
-              ['Attendance monitoring', 'Attendance by section, flagged learners, and the 3-strike weekly rule.'],
               ['Parent notifications', 'SMS for absences, lates, cutting and early dismissal.'],
               ['Class scheduling (CP-SAT)', 'Auto-generated drafts, reviewed and approved by the School Head.'],
             ].map(([title, body]) => (

@@ -10,7 +10,9 @@ import { SESSION_SELECT, phaseOf, type SessionRow } from '@/lib/attendance/sessi
 import { loadSettings } from '@/lib/attendance/server';
 import { STATUS_LABELS, STATUS_STYLES, type AttendanceStatus } from '@/lib/attendance/messages';
 import { fmtTime } from '@/lib/time/manila';
-import { closeSession, openSession, recordManual, setEngagement } from '../../actions';
+import { closeSession, confirmAutoClosed, openSession, recordManual, setEngagement } from '../../actions';
+import { CorrectionForm } from '../../correction-form';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { LiveQr } from './live-qr';
 
 type Rec = {
@@ -57,6 +59,12 @@ export default async function SessionPage({ params, searchParams }: { params: Pr
   const sameDeviceAs = (r: Rec) => (r.device_hash ? (deviceUsers.get(r.device_hash) ?? []).filter((x) => x !== r.learner_id) : []);
 
   const phase = phaseOf(s, settings.session_open_early_minutes);
+  // D-07: learners present earlier today but without a record here. Suggested only; the teacher confirms.
+  // Called with the admin client after the ownership check above (possible_cuts is server-only).
+  const possibleCuts = phase === 'open'
+    ? (((await createAdminClient().rpc('possible_cuts', { p_session: s.id })).data ?? []) as { learner_id: string; earlier_subject: string; earlier_time_in: string }[])
+    : [];
+  const pendingConfirm = s.status === 'closed' && s.auto_closed && !s.notices_confirmed;
   const attended = records.filter((r) => ['present', 'late', 'early_dismissal'].includes(r.status)).length;
   const missing = learners.filter((l) => !byLearner.has(l.user_id)).length;
   const pct = learners.length ? Math.round((attended / learners.length) * 100) : 0;
@@ -106,11 +114,22 @@ export default async function SessionPage({ params, searchParams }: { params: Pr
           )}
           {phase === 'later' && <p className="rounded-xl bg-lavender p-3 text-sm text-muted">Opens {settings.session_open_early_minutes} minutes before {fmtTime(s.starts_at)}.</p>}
           {phase === 'missed' && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-800">This class was not opened and its time has passed.</p>}
-          {phase === 'closed' && (
+          {phase === 'closed' && !pendingConfirm && (
             <p className="rounded-xl bg-green-50 p-3 text-sm text-green-800">
-              Closed. {attended} of {learners.length} attended.{s.auto_closed ? ' Closed automatically.' : ''}
+              Closed. {attended} of {learners.length} attended.{s.auto_closed ? ' Closed automatically, records confirmed.' : ''}
             </p>
           )}
+          {pendingConfirm && (
+            <div className="space-y-3 rounded-xl bg-accent-soft p-4 text-sm text-[#3d2f06]">
+              <p><b>Closed automatically</b> because the class was not ended on time. Learners without a record were marked Absent.
+                Check the list, correct anything wrong, then confirm.</p>
+              <form action={confirmAutoClosed} className="[&>button]:w-full">
+                <input type="hidden" name="sessionId" value={s.id} />
+                <SubmitButton>Records are correct, confirm</SubmitButton>
+              </form>
+            </div>
+          )}
+          {phase === 'closed' && <p className="text-xs text-muted">To fix a record, use <b>Correct</b> under the learner. Every change is logged.</p>}
         </section>
       )}
       </div>
@@ -158,6 +177,11 @@ export default async function SessionPage({ params, searchParams }: { params: Pr
                   </p>
                 )}
                 {r?.reason && r.entry_method === 'manual' && <p className="mt-1 text-xs text-muted">Reason: {r.reason}</p>}
+                {phase === 'closed' && r && (
+                  <div className="mt-2">
+                    <CorrectionForm recordId={r.id} status={r.status} isExcused={r.is_excused} sessionDate={s.session_date} back={`/teacher/sessions/${s.id}`} mode="teacher" />
+                  </div>
+                )}
 
                 {phase === 'open' && r && ['present', 'late', 'early_dismissal'].includes(r.status) && (
                   <div className="mt-2 flex items-center gap-2 text-xs text-muted">
@@ -226,11 +250,26 @@ export default async function SessionPage({ params, searchParams }: { params: Pr
           <summary className="btn w-full list-none border border-line bg-white text-ink hover:border-red-300 hover:bg-red-50 hover:text-red-700 [&::-webkit-details-marker]:hidden">End session</summary>
           <form action={closeSession} className="mt-4 space-y-3">
             <input type="hidden" name="sessionId" value={s.id} />
+            {possibleCuts.length > 0 && (
+              <fieldset className="space-y-2 rounded-xl border border-accent/60 bg-accent-soft p-3">
+                <legend className="px-1 text-sm font-bold text-[#3d2f06]">Possible cut class</legend>
+                <p className="text-xs text-[#6b5310]">Present earlier today but not in this class. Tick only those you confirm cut the class; the rest are marked Absent.</p>
+                {possibleCuts.map((c) => (
+                  <label key={c.learner_id} className="flex items-start gap-3 rounded-lg bg-white p-2.5 text-sm">
+                    <input type="checkbox" name="cut" value={c.learner_id} className="mt-0.5 size-5 accent-[var(--color-brand)]" />
+                    <span>
+                      <b>{nameOf.get(c.learner_id) ?? 'Learner'}</b>
+                      <span className="block text-xs text-muted">present in {c.earlier_subject}{c.earlier_time_in ? ` at ${fmtTime(c.earlier_time_in)}` : ''}</span>
+                    </span>
+                  </label>
+                ))}
+              </fieldset>
+            )}
             <p className="text-sm">
-              <b>{missing}</b> learner{missing === 1 ? '' : 's'} without a record will be marked <b>Absent</b>.
+              <b>{missing}</b> learner{missing === 1 ? '' : 's'} without a record will be marked <b>Absent</b> (or Cut class if ticked above).
               Everyone checked in gets a time-out now, and unrated learners get engagement 1.
             </p>
-            <p className="text-xs text-muted">Cut-class review and parent SMS come in the next releases.</p>
+            <p className="text-xs text-muted">Three unexcused lates or cut classes in a week count as one absence. Parent SMS comes in the next release.</p>
             <div className="[&>button]:w-full"><SubmitButton variant="danger">Close class now</SubmitButton></div>
           </form>
         </details>

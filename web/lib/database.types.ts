@@ -1319,9 +1319,38 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      v_weekly_learner_summary: {
+        Row: {
+          absent: number | null
+          avg_engagement: number | null
+          cut: number | null
+          early_dismissal: number | null
+          excused: number | null
+          late: number | null
+          learner_id: string | null
+          manual_entries: number | null
+          present: number | null
+          records: number | null
+          strikes: number | null
+          week_start: string | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "attendance_records_learner_id_fkey"
+            columns: ["learner_id"]
+            isOneToOne: false
+            referencedRelation: "learners"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
     }
     Functions: {
+      auto_close_stale_sessions: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       bootstrap_school_head: {
         Args: { p_full_name: string; p_user_id: string; p_username: string }
         Returns: Json
@@ -1335,9 +1364,41 @@ export type Database = {
         }
         Returns: Json
       }
+      confirm_auto_closed: {
+        Args: { p_actor: string; p_session: string }
+        Returns: Json
+      }
+      correct_attendance: {
+        Args: {
+          p_actor: string
+          p_engagement: number
+          p_is_excused: boolean
+          p_reason: string
+          p_record: string
+          p_status: Database["public"]["Enums"]["attendance_status"]
+          p_time_out: string
+        }
+        Returns: Json
+      }
+      enqueue_conversion_notifications: {
+        Args: { p_conversion: string }
+        Returns: undefined
+      }
+      enqueue_record_notifications: {
+        Args: { p_record: string }
+        Returns: undefined
+      }
       open_session: {
         Args: { p_actor: string; p_session: string }
         Returns: Json
+      }
+      possible_cuts: {
+        Args: { p_session: string }
+        Returns: {
+          earlier_subject: string
+          earlier_time_in: string
+          learner_id: string
+        }[]
       }
       provision_profile: {
         Args: {
@@ -1356,6 +1417,10 @@ export type Database = {
           p_username: string
         }
         Returns: Json
+      }
+      recompute_weekly_conversions: {
+        Args: { p_learner: string; p_week_start: string }
+        Returns: undefined
       }
       record_manual: {
         Args: {

@@ -7,7 +7,7 @@ import {
   IconMessage, IconSections, IconShield, IconSpark, IconUsers,
 } from './icons';
 
-type Item = { label: string; href?: string; icon: React.ComponentType<{ className?: string }>; adminOnly?: boolean };
+type Item = { label: string; href?: string; icon: React.ComponentType<{ className?: string }>; adminOnly?: boolean; monitorOnly?: boolean };
 type Group = { heading?: string; items: Item[] };
 
 // Items without an href belong to later sprints and render as "Soon".
@@ -24,7 +24,7 @@ const GROUPS: Group[] = [
   {
     heading: 'Attendance',
     items: [
-      { label: 'Attendance monitoring', icon: IconCheckSquare },
+      { label: 'Attendance monitoring', href: '/staff/attendance', icon: IconCheckSquare, monitorOnly: true },
       { label: 'Parent notifications', icon: IconMessage },
       { label: 'Guardian contacts', href: '/staff/guardians', icon: IconUsers, adminOnly: true },
     ],
@@ -42,14 +42,15 @@ const GROUPS: Group[] = [
   },
 ];
 
-export function StaffNav({ isAdmin }: { isAdmin: boolean }) {
+export function StaffNav({ isAdmin, canMonitor }: { isAdmin: boolean; canMonitor: boolean }) {
   const pathname = usePathname();
   const isActive = (href: string) => (href === '/staff' ? pathname === '/staff' : pathname.startsWith(href));
 
   return (
     <nav className="flex flex-col gap-5" aria-label="Main">
       {GROUPS.map((group, gi) => {
-        const items = group.items.filter((i) => isAdmin || !i.adminOnly);
+        // Registrar may not read attendance (Table 5), so monitoring shows only for the School Head / program heads.
+        const items = group.items.filter((i) => (isAdmin || !i.adminOnly) && (canMonitor || !i.monitorOnly));
         if (items.length === 0) return null;
         return (
           <div key={gi} className="flex flex-col gap-1">

@@ -43,4 +43,10 @@ Phones need https for the camera and location: run `npm run dev:https` (self-sig
 on the phone) and put the PC's network address from the "Network:" line in `DEV_ORIGINS` in `web/.env.local`.
 
 Checks: `npm test`, `npm run typecheck`, `npm run lint`, and with the dev server running
-`npm run e2e:attendance` and `npm run e2e:pages` (they create and delete their own test data).
+`npm run e2e:attendance`, `npm run e2e:rules` and `npm run e2e:pages` (they create and delete their own test data).
+
+## Attendance rules and records (Sprint 3)
+- Teacher: **End session** lists possible cut classes to confirm; closed classes can be corrected (**Correct**), every change is audit-logged. **Records** lists the week, **Advisory** shows the section summary, flags and absences/lates to excuse.
+- Learner: **Attendance** tab (this week / this month, by subject).
+- School Head / program head: Staff → **Attendance monitoring** with flags and the SF2-aid CSV (an aid only; the official SF2 continues).
+- Classes left open are closed automatically 30 minutes after they end (pg_cron, `supabase/cloud/cron_auto_close.sql`); the teacher then confirms the records.

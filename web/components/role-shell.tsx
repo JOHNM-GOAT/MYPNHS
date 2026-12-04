@@ -9,12 +9,13 @@ import { fmtDate, manilaToday } from '@/lib/time/manila';
 export const LEARNER_TABS: Tab[] = [
   { label: 'Home', icon: 'home', href: '/learner' },
   { label: 'Scan', icon: 'scan', href: '/learner/scan' },
-  { label: 'Attendance', icon: 'attendance' },
+  { label: 'Attendance', icon: 'attendance', href: '/learner/attendance' },
   { label: 'Schedule', icon: 'schedule' },
 ];
 export const TEACHER_TABS: Tab[] = [
   { label: 'Today', icon: 'home', href: '/teacher' },
-  { label: 'Records', icon: 'attendance' },
+  { label: 'Records', icon: 'attendance', href: '/teacher/records' },
+  { label: 'Advisory', icon: 'users', href: '/teacher/advisory' },
   { label: 'Schedule', icon: 'schedule' },
 ];
 export const GUARDIAN_TABS: Tab[] = [

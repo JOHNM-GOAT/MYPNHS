@@ -7,6 +7,7 @@ import { StaffNav } from '@/components/staff-nav';
 export default async function StaffLayout({ children }: { children: React.ReactNode }) {
   const user = await requireRole(STAFF_ROLES);
   const isAdmin = user.roles.includes('school_head') || user.roles.includes('registrar');
+  const canMonitor = user.roles.includes('school_head') || user.roles.includes('program_head');
   const roleLabel = user.roles.map((r) => ROLE_LABELS[r]).join(', ');
 
   const userCard = (
@@ -27,7 +28,7 @@ export default async function StaffLayout({ children }: { children: React.ReactN
       {/* Desktop sidebar */}
       <aside className="on-dark no-print sticky top-0 hidden h-dvh w-72 shrink-0 flex-col gap-8 overflow-y-auto bg-brand-900 px-5 py-6 text-white lg:flex">
         <BrandLockup />
-        <StaffNav isAdmin={isAdmin} />
+        <StaffNav isAdmin={isAdmin} canMonitor={canMonitor} />
         <div className="mt-auto">{userCard}</div>
       </aside>
 
@@ -38,7 +39,7 @@ export default async function StaffLayout({ children }: { children: React.ReactN
           <span className="rounded-lg border border-white/20 px-3 py-1.5 text-sm font-semibold group-open:bg-white/10">Menu</span>
         </summary>
         <div className="space-y-6 px-4 pb-5">
-          <StaffNav isAdmin={isAdmin} />
+          <StaffNav isAdmin={isAdmin} canMonitor={canMonitor} />
           {userCard}
         </div>
       </details>

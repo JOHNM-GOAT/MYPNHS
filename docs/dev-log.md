@@ -51,3 +51,27 @@ Decisions / deviations:
 - 2026-12-04: In development only, the live QR panel shows an "open the current scan link" link so the flow can be tested
   on one PC. It is hidden when NODE_ENV=production.
 - 2026-12-04: Sprint 1 bug fixed: the Task 1.14 next.config.ts overwrote the Tailwind turbopack loader (no styling).
+
+## Sprint 3: Attendance rules and records (2026-12-04)
+
+Built (Guide §10.5–10.7, §11, §15, §17 Sprint 3): migrations `0011_rpc_rules.sql` (recompute_weekly_conversions,
+possible_cuts, full close_session, confirm_auto_closed, correct_attendance, auto_close_stale_sessions) and
+`0012_views.sql` (v_weekly_learner_summary, security_invoker). pg_cron job `mypnhs-auto-close` every 5 minutes
+(`supabase/cloud/cron_auto_close.sql`, cloud only). UI: close dialog with possible cuts, corrections (teacher) and
+excuses (adviser) with audit, auto-closed confirmation, `/teacher/records`, `/teacher/advisory` (summary + flags +
+excuse list), `/learner/attendance` (Fig 39), `/staff/attendance` (Fig 30) with SF2-aid CSV export.
+
+Verification: unit 51/51; `npm run e2e:rules` 20/20 (TC-ATT-02…05, 08…12, TC-RULE-01…06, TC-SEC-06);
+`npm run e2e:attendance` 31/31; `npm run e2e:pages` 23/23; browser flow (close with a ticked cut → correction →
+adviser excuse) 11/11.
+
+Decisions / deviations:
+- 2026-12-04: SMS is deferred, so `enqueue_record_notifications` / `enqueue_conversion_notifications` are no-op stubs
+  in 0011. Sprint 4 replaces them; close_session/correct_attendance already call them as in the Guide.
+  TC-ATT-11 therefore checks `notices_confirmed` now; the queued SMS part is verified in Sprint 4.
+- 2026-12-04: `correct_attendance` sets a missing time_in to the session start (not now()), so after-class
+  corrections never get a time-in after the class or after time_out. It also rejects engagement outside 1–3.
+- 2026-12-04: Views are `0012_views.sql` (Guide said 0012 too). Cron is not a migration (cloud only, Guide §15).
+- 2026-12-04: Attendance monitoring is for the School Head and program heads only; registrars are redirected
+  (Table 5: registrar cannot read attendance). SF2 aid: P = attended any class that day (a cut means in school),
+  A = absent/excused in every class that day; "Converted absences" = active conversions of weeks starting in the month.
